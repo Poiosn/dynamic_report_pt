@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Beneficiary & Staff Reports</title>
+
+<style>
+/* ---- Existing CSS (unchanged except drag-friendly tweaks) ---- */
+:root {
+  --primary: #d94646;
+  --secondary: #fdebec;
+  --accent: #f8d0d0;
+  --text-dark: #333;
+  --text-light: #fff;
+}
+body {font-family:'Segoe UI',Arial,sans-serif;background:#fafbfc;margin:0;padding:0;color:var(--text-dark);}
+.container {max-width:1600px;margin:30px auto;padding:20px;position:relative;}
+.page-header{text-align:center;font-size:28px;font-weight:700;background:linear-gradient(90deg,#d94646,#b22222);
+-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:10px;letter-spacing:0.3px;}
+.datetime{position:absolute;top:20px;right:40px;font-size:14px;color:#333;background:#fff1f1;
+padding:6px 14px;border-radius:20px;border:1px solid #f5c3c8;box-shadow:0 2px 4px rgba(0,0,0,0.05);
+font-weight:500;display:flex;align-items:center;gap:6px;}
+.datetime::before{content:"🕓";}
+.page-subheader {
+  display:block;
+  width:fit-content;
+  margin:10px auto 25px auto;
+  background:#fff1f1;
+  padding:8px 18px;
+  border-radius:20px;
+  border:1px solid #f5c3c8;
+  box-shadow:0 1px 3px rgba(0,0,0,0.05);
+  font-size:15px;
+  color:#444;
+  text-align:center;
+  font-weight:600;
+}
+
+.filter-card{background:#fff;border-radius:16px;box-shadow:0 3px 8px rgba(0,0,0,0.08);padding:22px;margin-bottom:30px;}
+.filter-title{font-size:18px;font-weight:600;color:#333;margin-bottom:15px;}
+.filter-row{display:flex;flex-wrap:wrap;gap:15px;}
+.filter-item{flex:1;min-width:220px;display:flex;flex-direction:column;}
+.filter-item label{font-size:13px;color:#555;margin-bottom:5px;}
+select,input[type="month"]{border-radius:25px;border:1px solid #f0b3b3;background-color:#fffafa;padding:10px 16px;font-size:14px;}
+select:hover:enabled,input:hover{border-color:#e57373;background-color:#fff;}
+select:disabled{background-color:#eee;cursor:not-allowed;opacity:0.6;}
+.action-bar{margin-top:18px;display:flex;justify-content:flex-end;gap:12px;}
+.btn-reset,.btn-download,.btn-search {
+  border-radius:25px;padding:10px 22px;font-weight:600;background:linear-gradient(90deg,#f4bcbc,#f7a7a7);
+  color:#811616;border:none;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.1);
+}
+.btn-search:hover,.btn-reset:hover,.btn-download:hover:enabled{
+  background:linear-gradient(90deg,#f8a8a8,#f57b7b);color:white;
+}
+.btn-download:disabled{opacity:0.5;cursor:not-allowed;background-color:#f3cfd2;color:#b22222;}
+
+.summary-section{background:#fdf2f3;padding:18px 20px;border-radius:14px;margin-bottom:25px;box-shadow:0 0 5px rgba(0,0,0,0.05);border:1px solid #f5d0d4;}
+.summary{display:flex;flex-wrap:wrap;gap:15px;}
+.card{background:white;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,0.08);
+padding:14px 18px;flex:1;min-width:180px;text-align:center;color:#b22222;font-weight:500;}
+.card b{display:block;font-size:13px;color:#444;margin-bottom:4px;}
+.card span{font-size:16px;font-weight:700;}
+
+.table-section{background:#fff;border-radius:12px;border:1px solid #f5d0d4;box-shadow:0 0 6px rgba(0,0,0,0.05);padding:10px;}
+table{border-collapse:separate;border-spacing:0;width:100%;background:#fff;border-radius:8px;}
+th,td{text-align:center;padding:10px 12px;border-bottom:1px solid #f0f0f0;border-right:1px solid #f0f0f0;font-size:13.5px;}
+th:last-child,td:last-child{border-right:none;}
+th{
+  background:#fff1f1;
+  color:#000;
+  font-weight:600;
+  border-bottom:2px solid #f5d7da;
+  cursor:grab;
+  position:sticky;
+  top:0;
+  user-select:none;
+}
+th:active { cursor:grabbing; }
+
+tr:nth-child(even){background:#fff;}
+tr:nth-child(odd){background:#fff8f8;}
+tr:hover td{background:#ffe5e5;}
+
+tfoot td{font-weight:600;background:#f9e6e8;color:black;}
+
+.sort-icons{
+  position:absolute;
+  top:6px;
+  right:6px;
+  display:flex;
+  flex-direction:column;
+  font-size:10px;
+  color:#aaa;
+}
+
+.combined-panel{
+  background:#fffefc;
+  border-radius:12px;
+  padding:16px;
+  border:1px solid #fde2e2;
+  margin-bottom:22px;
+}
+
+.combined-row{display:flex;gap:12px;flex-wrap:wrap;}
+.checkbox{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:#fff7f7;border:1px solid #fde7e7;}
+
+.no-data{text-align:center;padding:25px;font-weight:600;color:#999;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="page-header" id="main-header">Beneficiary & Staff Reports</div>
+  <div id="datetime" class="datetime"></div>
+  <div class="page-subheader" id="subheader"></div>
+
+  <!-- FILTER PANEL -->
+  <div class="filter-card">
+    <div class="filter-title">Filters</div>
+
+    <div class="filter-row">
+
+      <div class="filter-item">
+        <label>Select Report</label>
+        <select id="report">
+          <option value="beneficiary">Total Registered Beneficiary</option>
+          <option value="staff">AWC Staff Status</option>
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <label>Select State</label>
+        <select id="state">
+          <option value="">-- All States --</option>
+          {% for s in states %}
+            <option value="{{s}}">{{s}}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <label>Select District</label>
+        <select id="district" disabled>
+          <option value="">-- All Districts --</option>
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <label>Select Project</label>
+        <select id="project" disabled>
+          <option value="">-- All Projects --</option>
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <label>Select Sector</label>
+        <select id="sector" disabled>
+          <option value="">-- All Sectors --</option>
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <label>Select Month</label>
+        <input type="month" id="month" value="2025-09" min="2025-09" max="2025-10">
+      </div>
+
+    </div>
+
+    <div class="action-bar">
+      <button class="btn-reset" id="reset">🔄 Reset Filters</button>
+      <button class="btn-search" id="search">🔍 Search</button>
+      <button class="btn-download" id="download" disabled>⬇️ Download CSV</button>
+    </div>
+  </div>
+
+
+<!-- PART 1 END — reply "Next" for PART 2 (Combined Panel + Full JS) -->
+  <!-- ================== COMBINED REPORT PANEL ================== -->
+  <div class="combined-panel">
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div style="font-weight:700;">Combined Report — choose fields</div>
+      <div style="font-size:13px;color:#666;">Merged Beneficiary + Staff</div>
+    </div>
+
+    <div style="margin-bottom:8px;font-weight:600;color:#444;">Beneficiary Metrics</div>
+    <div class="combined-row" id="ben-checkboxes">
+      <label class="checkbox"><input type="checkbox" value="total_pregnant_woman"> Pregnant Woman</label>
+      <label class="checkbox"><input type="checkbox" value="total_lactating_mother"> Lactating Mother</label>
+      <label class="checkbox"><input type="checkbox" value="total_adolescent_girl"> Adolescent Girl</label>
+      <label class="checkbox"><input type="checkbox" value="total_0m_6m"> Children (0-6 Months)</label>
+      <label class="checkbox"><input type="checkbox" value="total_6m_3y"> Children (6 Months - 3 Years)</label>
+      <label class="checkbox"><input type="checkbox" value="total_3y_6y"> Children (3 - 6 Years)</label>
+    </div>
+
+    <div style="margin-top:12px;margin-bottom:8px;font-weight:600;color:#444;">Staff Metrics</div>
+    <div class="combined-row" id="staff-checkboxes">
+      <label class="checkbox"><input type="checkbox" value="aww_count"> AWW Count</label>
+      <label class="checkbox"><input type="checkbox" value="awh_count"> AWH Count</label>
+      <label class="checkbox"><input type="checkbox" value="aww_on_additional_charge_count"> AWW Additional Charge</label>
+      <label class="checkbox"><input type="checkbox" value="operational_awc"> Operational AWC</label>
+    </div>
+
+    <div class="action-bar" style="margin-top:14px;">
+      <button class="btn-search" id="generate_combined">📊 Generate Combined Report</button>
+    </div>
+
+  </div>
+
+  <!-- SUMMARY + TABLE -->
+  <div class="summary-section"><div class="summary" id="summary"></div></div>
+  <div class="table-section"><div id="table-wrap"></div></div>
+
+</div>
+
+
+
+<!-- ====================== FULL JAVASCRIPT ====================== -->
+<script>
+
+/* ---------------- GLOBAL STATE ---------------- */
+
+let combinedMode = false;     // Are we in combined report mode?
+let columnOrder = [];         // User-defined column order
+let currentRows=[], currentCols=[], currentTotals={}, originalRows=[];
+let sortOrder={};
+
+
+/* ---------------- HELPERS ---------------- */
+
+function prettifyName(name){
+  const map={
+    'total_0m_6m':'Children (0-6 Months)',
+    'total_6m_3y':'Children (6 Months - 3 Years)',
+    'total_3y_6y':'Children (3 - 6 Years)',
+    'total_adolescent_girl':'Adolescent Girl',
+    'total_lactating_mother':'Lactating Mother',
+    'total_pregnant_woman':'Pregnant Woman',
+    'aww_count':'AWW Count',
+    'awh_count':'AWH Count',
+    'aww_on_additional_charge_count':'AWW on Additional Charge',
+    'operational_awc':'Operational AWC'
+  };
+  return map[name] || name.replace(/_/g,' ').replace(/\\b\\w/g,w=>w.toUpperCase());
+}
+
+
+/* ---------------- STANDARD REPORT LOADING ---------------- */
+
+async function fetchFiltered(){
+  const filters={
+    month:month.value,
+    report:report.value,
+    state:state.value,
+    district:district.value,
+    project:project.value,
+    sector:sector.value
+  };
+
+  const res=await fetch('/filter',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(filters)
+  });
+
+  const data=await res.json();
+  columnOrder = [];       // Reset order when new base report loads
+  renderSummary(data.summary);
+  renderTable(data.records, data.columns, data.totals);
+  await fetchHierarchy();
+  updateSubheader(filters);
+  updateDisabled();
+}
+
+
+/* ---------------- COMBINED REPORT LOADING ---------------- */
+
+async function generateCombinedReport(){
+  const benChecked = [...document.querySelectorAll('#ben-checkboxes input:checked')].map(i=>i.value);
+  const staffChecked = [...document.querySelectorAll('#staff-checkboxes input:checked')].map(i=>i.value);
+
+  if (!benChecked.length && !staffChecked.length){
+    alert("Please select at least one metric.");
+    return;
+  }
+
+  const payload = {
+    month: month.value,
+    state: state.value,
+    district: district.value,
+    project: project.value,
+    sector: sector.value,
+    beneficiary_cols: benChecked,
+    staff_cols: staffChecked
+  };
+
+  const btn=document.getElementById('generate_combined');
+  btn.disabled=true;
+  btn.textContent="⏳ Generating...";
+
+  try {
+    const res = await fetch('/combined-report',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    renderSummary(data.summary);
+    renderTable(data.records, data.columns, data.totals);
+    updateSubheader(payload);
+
+  } catch(e){
+    alert("Error generating combined report.");
+    console.error(e);
+  }
+
+  btn.disabled=false;
+  btn.textContent="📊 Generate Combined Report";
+}
+
+
+/* ---------------- SUMMARY RENDER ---------------- */
+
+function renderSummary(summary){
+  const wrap=document.getElementById('summary');
+  wrap.innerHTML='';
+
+  if(!summary) return;
+
+  Object.keys(summary).forEach(k=>{
+    const c=document.createElement('div');
+    c.className='card';
+    c.innerHTML=`<b>${prettifyName(k)}</b><span>${summary[k]}</span>`;
+    wrap.appendChild(c);
+  });
+}
+
+
+
+/* ---------------- DRAGGABLE COLUMN TABLE RENDER ---------------- */
+
+function renderTable(rows, cols, totals){
+  if (columnOrder.length) {
+    cols = columnOrder.filter(c => cols.includes(c));
+    cols = cols.concat(cols.filter(c => !columnOrder.includes(c)));
+  } else {
+    columnOrder = [...cols];
+  }
+
+  currentRows = rows || [];
+  currentCols = cols;
+  originalRows = [...currentRows];
+  currentTotals = totals || {};
+  sortOrder = {};
+
+  const wrap=document.getElementById('table-wrap');
+
+  if (!rows || !rows.length){
+    wrap.innerHTML='<div class="no-data">No data found.</div>';
+    return;
+  }
+
+  let html = `<table id="reportTable"><thead><tr>`;
+
+  cols.forEach(c=>{
+    html += `
+      <th draggable="true" data-col="${c}">
+        ${prettifyName(c)}
+        <div class="sort-icons">
+          <span class="sort-up">▲</span>
+          <span class="sort-down">▼</span>
+        </div>
+      </th>`;
+  });
+
+  html += `</tr></thead><tbody>`;
+
+  rows.forEach(r=>{
+    html+='<tr>';
+    cols.forEach(c=> html+=`<td>${r[c]??''}</td>`);
+    html+='</tr>';
+  });
+
+  html+='</tbody>';
+
+  if(totals && Object.keys(totals).length){
+    html+=`<tfoot><tr>`;
+    cols.forEach((c,i)=> html+= i===0 ? `<td><b>Total</b></td>` : `<td>${totals[c]??''}</td>`);
+    html+=`</tr></tfoot>`;
+  }
+
+  html+='</table>';
+  wrap.innerHTML = html;
+
+  enableColumnDragging();
+}
+
+
+/* ---------------- DRAG LOGIC ---------------- */
+
+function enableColumnDragging(){
+  const table=document.getElementById("reportTable");
+  if (!table) return;
+
+  let draggedCol=null;
+
+  table.querySelectorAll("th").forEach(th=>{
+    th.addEventListener("dragstart",e=>{
+      draggedCol = th.dataset.col;
+      e.dataTransfer.setData("text/plain",draggedCol);
+      th.style.opacity="0.4";
+    });
+
+    th.addEventListener("dragend",()=> th.style.opacity="1");
+
+    th.addEventListener("dragover",e=>e.preventDefault());
+
+    th.addEventListener("drop",e=>{
+      e.preventDefault();
+      const targetCol = th.dataset.col;
+      if (draggedCol === targetCol) return;
+
+      const oldIndex = columnOrder.indexOf(draggedCol);
+      const newIndex = columnOrder.indexOf(targetCol);
+
+      columnOrder.splice(oldIndex,1);
+      columnOrder.splice(newIndex,0,draggedCol);
+
+      renderTable(currentRows, columnOrder, currentTotals);
+    });
+  });
+}
+
+
+
+/* ---------------- SORTING ---------------- */
+
+function sortBy(col){
+  const prev=sortOrder[col];
+  let order = prev==='asc' ? 'desc' : (prev==='desc' ? null : 'asc');
+
+  sortOrder = { [col]: order };
+
+  if (!order){
+    currentRows=[...originalRows];
+    return renderTable(currentRows,currentCols,currentTotals);
+  }
+
+  currentRows.sort((a,b)=>{
+    let x=a[col], y=b[col];
+    const nx=parseFloat(x), ny=parseFloat(y);
+
+    if (!isNaN(nx) && !isNaN(ny))
+      return order==='asc' ? nx-ny : ny-nx;
+
+    return order==='asc'
+      ? String(x).localeCompare(String(y))
+      : String(y).localeCompare(String(x));
+  });
+
+  renderTable(currentRows,currentCols,currentTotals);
+}
+
+
+
+/* ---------------- HIERARCHY DROPDOWNS ---------------- */
+
+async function fetchHierarchy(){
+  const payload={
+    month:month.value,
+    report:report.value,
+    state:state.value,
+    district:district.value,
+    project:project.value
+  };
+
+  const res=await fetch('/hierarchy',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)
+  });
+
+  const data = await res.json();
+  fillDropdowns(data,{district:district.value,project:project.value,sector:sector.value});
+}
+
+function fillDropdowns(data,sel){
+  fillSelect('district', data.districts, '-- All Districts --', sel? sel.district:'');
+  fillSelect('project', data.projects, '-- All Projects --', sel? sel.project:'');
+  fillSelect('sector', data.sectors, '-- All Sectors --', sel? sel.sector:'');
+}
+
+function fillSelect(id,items,ph,selected){
+  const s=document.getElementById(id);
+  const prev=s.value;
+  s.innerHTML='';
+
+  const o=document.createElement('option');
+  o.value=''; o.text=ph;
+  s.appendChild(o);
+
+  (items||[]).forEach(i=>{
+    const opt=document.createElement('option');
+    opt.value=i; opt.text=i;
+    s.appendChild(opt);
+  });
+
+  s.value = selected || prev || '';
+}
+
+
+
+/* ---------------- UPDATE UI ---------------- */
+
+function updateSubheader(f){
+  const p=[];
+  if(f.state)p.push(f.state);
+  if(f.district)p.push(f.district);
+  if(f.project)p.push(f.project);
+  if(f.sector)p.push(f.sector);
+
+  document.getElementById('subheader').textContent=p.join(' → ');
+
+  document.getElementById('main-header').textContent =
+    combinedMode ? "Combined Report" : report.options[report.selectedIndex].text;
+}
+
+function updateDisabled(){
+  district.disabled=!state.value;
+  project.disabled=!district.value;
+  sector.disabled=!project.value;
+  download.disabled = !state.value;
+}
+
+
+
+/* ---------------- FILTER CHANGE HANDLERS ---------------- */
+
+state.addEventListener('change', async ()=>{
+  district.disabled=false;
+  project.disabled=true;
+  sector.disabled=true;
+  await fetchHierarchy();
+
+  combinedMode ? generateCombinedReport() : fetchFiltered();
+});
+
+district.addEventListener('change', async ()=>{
+  project.disabled=false;
+  sector.disabled=true;
+  await fetchHierarchy();
+
+  combinedMode ? generateCombinedReport() : fetchFiltered();
+});
+
+project.addEventListener('change', async ()=>{
+  sector.disabled=false;
+  await fetchHierarchy();
+
+  combinedMode ? generateCombinedReport() : fetchFiltered();
+});
+
+sector.addEventListener('change', ()=>{
+  combinedMode ? generateCombinedReport() : fetchFiltered();
+});
+
+month.addEventListener('change', async ()=>{
+  await fetchHierarchy();
+  combinedMode ? generateCombinedReport() : fetchFiltered();
+});
+
+
+
+/* ---------------- BUTTONS ---------------- */
+
+document.getElementById('search').onclick = () => {
+  combinedMode = false;
+  columnOrder = [];
+  fetchFiltered();
+};
+
+document.getElementById('generate_combined').onclick = () => {
+  combinedMode = true;
+  columnOrder = [];  // New combined report = reset order
+  generateCombinedReport();
+};
+
+reset.onclick = () => {
+  combinedMode = false;
+  columnOrder = [];
+  ['state','district','project','sector'].forEach(i=>{
+    document.getElementById(i).value='';
+    document.getElementById(i).disabled = i !== 'state';
+  });
+  download.disabled=true;
+  subheader.textContent='';
+  fetchFiltered();
+};
+
+download.onclick = () => {
+  const p = new URLSearchParams({
+    month:month.value,
+    report:report.value,
+    state:state.value,
+    district:district.value,
+    project:project.value,
+    sector:sector.value
+  });
+  window.location='/download?'+p.toString();
+};
+
+
+
+/* ---------------- DATETIME + INITIAL LOAD ---------------- */
+
+function updateDateTime(){
+  const now=new Date();
+  const opt={day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true};
+  document.getElementById('datetime').textContent=now.toLocaleString('en-GB',opt).replace(',','');
+}
+setInterval(updateDateTime,1000);
+updateDateTime();
+
+fetchFiltered();
+updateDisabled();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Claude
+.claude/
+
+# Data files (large, not for version control)
+Report data files/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+venv/
+.venv/
